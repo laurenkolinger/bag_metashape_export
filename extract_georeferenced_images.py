@@ -23,7 +23,7 @@ from pathlib import Path
 from datetime import datetime
 
 # VICARIUS logging integration
-VICARIUS_ROOT = os.environ.get("VICARIUS_ROOT", "/mnt/vicarius_drive/vicarius")
+VICARIUS_ROOT = os.environ.get("VICARIUS_ROOT", "/mnt/rip/vicarius_drive/vicarius")
 sys.path.insert(0, os.path.join(VICARIUS_ROOT, "_logging", "src"))
 try:
     from vicarius_log import get_log

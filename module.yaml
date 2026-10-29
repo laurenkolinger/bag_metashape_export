@@ -7,7 +7,7 @@
 name: "bag_metashape_export"
 display_name: "VECTOR"    # V-fleet name per Lauren 2026-09-02 (was Bag Image Export)
 tags: ["AUV", "3D"]
-version: "1.0.0"
+version: "1.0.1"
 description: "Extract georeferenced images from ROS bag files for Agisoft Metashape photogrammetry"
 author: "Lauren K Olinger"
 created: "2026-02-04"
@@ -32,36 +32,36 @@ inputs:
 # Each entry binds a physical artifact to a descriptor under
 # _METADATA/dictionary/datasets/<dataset>.yaml. eml: true triggers EML 2.2.0
 # generation at run finalisation via _METADATA/sidecar/generate.py.
+# ${output_dir} is the form's Output directory; {bag_name} is the bag file
+# name without .bag, which the runner matches as one folder name there.
 outputs:
   - dataset: "bag_metashape_export_down_images"
-    path_template: "inprocess/{run_name}/outputs/{bag_name}/down_images/"
+    path_template: "${output_dir}/{bag_name}/down_images/"
     eml: true                                                            # directory of down-facing 4K JPGs
 
   - dataset: "bag_metashape_export_forward_images"
-    path_template: "inprocess/{run_name}/outputs/{bag_name}/forward_images/"
+    path_template: "${output_dir}/{bag_name}/forward_images/"
     eml: true                                                            # directory of forward-facing ZED2 JPGs
 
   - dataset: "bag_metashape_export_down_reference"
-    path_template: "inprocess/{run_name}/outputs/{bag_name}/down_reference.csv"
+    path_template: "${output_dir}/{bag_name}/down_reference.csv"
     eml: true                                                            # Metashape-import georeference CSV
 
   - dataset: "bag_metashape_export_forward_reference"
-    path_template: "inprocess/{run_name}/outputs/{bag_name}/forward_reference.csv"
+    path_template: "${output_dir}/{bag_name}/forward_reference.csv"
     eml: true                                                            # Metashape-import georeference CSV
 
   - dataset: "bag_metashape_export_mission_map"
-    path_template: "inprocess/{run_name}/outputs/{bag_name}/mission_map.png"
+    path_template: "${output_dir}/{bag_name}/mission_map.png"
     eml: true                                                            # mission-path visualization
 
 # ------------------------------------------------------------------------------
 # PARAMETERS
 # ------------------------------------------------------------------------------
-parameters:
-  - name: "output_dir"
-    type: "string"
-    default: "."
-    required: false
-    description: "Output directory (defaults to current directory)"
+# None: the form's own Bag file and Output directory fields are the script's
+# two positional arguments, and every declared parameter would reach the
+# script as a --flag it does not take.
+parameters: []
 
 # ------------------------------------------------------------------------------
 # EXPECTED ROS TOPICS
@@ -109,6 +109,14 @@ runtime:
 # ------------------------------------------------------------------------------
 cli:
   main_script: "extract_georeferenced_images.py"
+
+# ------------------------------------------------------------------------------
+# UI FIELD LABELS (generic runner form)
+# ------------------------------------------------------------------------------
+ui:
+  input_label: "Bag file"
+  input_help: "Type the absolute path of one ROS1 .bag file, normally on the NAS. VECTOR only reads it."
+  output_help: "Type the folder to write into; VICARIUS creates it when missing. VECTOR writes a folder named after the bag inside it, holding down_images/, forward_images/, down_reference.csv, forward_reference.csv and mission_map.png."
 
 # ------------------------------------------------------------------------------
 # RELATED STUDIES
