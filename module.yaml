@@ -143,8 +143,9 @@ notes: |
   underwater vehicles (AUVs/ROVs) and generates reference files for
   photogrammetric reconstruction in Agisoft Metashape.
 
-  The script interpolates pose data to match exact image timestamps,
-  providing accurate geolocation for each extracted frame.
+  The script interpolates pose data to the time the bag recorder received
+  each frame, not the camera's capture time, so a recorder lag carries into
+  every reference row (see Gotchas in README.md).
 
   To modify camera topics, edit CAMERA_CONFIG in the script or use
   the script as a template for custom configurations.

@@ -1,9 +1,9 @@
-# Bag Metashape Export (bag_metashape_export)
+# VECTOR (`bag_metashape_export`)
 
-Bag Metashape Export, display name VECTOR, extracts the down-facing and forward-facing camera streams from one ROS1 `.bag`, joins each frame to an interpolated vehicle pose, and writes Agisoft Metashape import files for the operator who is starting a 3D reconstruction from an AUV dive.
+VECTOR (Bag Metashape Export) extracts the down-facing and forward-facing camera streams from one ROS1 `.bag`, joins each frame to an interpolated vehicle pose, and writes Agisoft Metashape import files for the operator who is starting a 3D reconstruction from an AUV dive.
 
 - Tags: AUV, 3D | Version: 1.0.0 | Type: extract | Status: active | Owner: Lauren K Olinger
-- Repo: `vicarius/modules/bag_metashape_export/github_repo` | Related studies: S1_historical, S2_3D_structure, S3_colony_tracking
+- Repo: `vicarius/modules/bag_metashape_export/github_repo` (`laurenkolinger/bag_metashape_export`) | Related studies: S1_historical, S2_3D_structure, S3_colony_tracking
 
 ## What it does and why it exists
 
