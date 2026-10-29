@@ -143,7 +143,7 @@ External software and versions come from `requirements.txt`: `rosbags>=0.9.0`, `
 
 ## Gotchas and troubleshooting
 
-- The script interpolates pose at the bag receive time of each frame rather than at the image capture time. It stores the image header timestamp in the field `timestamp_ns` but interpolates against `bag_timestamp_ns`, the time the recorder received the message. When the receive time of the recorder lags the capture time of the sensor, every CSV row inherits that offset. Version 1.0.0 does not correct this and applies no clock-offset alignment between the pose and image streams. Verify a known position on the mission map before trusting the georeference.
+- The script interpolates pose at the bag receive time of each frame rather than at the image capture time. It stores the image header timestamp in the field `timestamp_ns` but interpolates against `bag_timestamp_ns`, the time the recorder received the message. When the receive time of the recorder lags the capture time of the sensor, every CSV row inherits that offset. This has held since version 1.0.0 and version 1.0.1 still applies no clock-offset alignment between the pose and image streams. Verify a known position on the mission map before trusting the georeference.
 - The extractor assumes `/pose` `x` is longitude and `y` is latitude, following the field comments in the script. If the upstream convention is swapped, the CSVs stay self-consistent but plot in the wrong place. Check against a known fix.
 - ROS1 bags only. The script reads with `rosbags.rosbag1.Reader` and does not handle `.mcap` or ROS2 bags.
 - `CAMERA_CONFIG` hard-codes exactly two cameras. Adding or renaming a stream requires a code edit at the top of `extract_georeferenced_images.py`; there is no runtime topic-remap flag.
@@ -208,4 +208,5 @@ Metashape import. After extraction, in Metashape: add photos from `down_images/`
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 1.0.1 | 2026-10-29 | Fixed the desktop launch: `module.yaml` carried a duplicate `output_dir` parameter that reached the script as a flag it rejects, so neither Run button could start an extraction; the two form fields now reach the script as its two positional arguments. The five outputs' path templates now match where the script actually writes, so a finished run gets a sidecar beside the two reference CSVs and the mission map. The `VICARIUS_ROOT` fallback in the extractor now names the real platform root, so event logging no longer switches off silently when that variable is unset. |
 | 1.0.0 | 2026-02-04 | Initial VICARIUS integration. |
