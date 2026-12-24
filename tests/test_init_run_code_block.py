@@ -17,6 +17,22 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
 import init_run  # noqa: E402
 
+LOG_CALLS: list = []
+
+
+@pytest.fixture(autouse=True)
+def no_platform_logging(monkeypatch, tmp_path):
+    """Keep every test away from the live event database.
+
+    init_run ends by calling log_to_vicarius, which runs the platform logger
+    against the real VICARIUS root. Point the root at tmp_path and replace the
+    call with a recorder so no test can write a note outside tmp_path.
+    """
+    LOG_CALLS.clear()
+    monkeypatch.setenv("VICARIUS_ROOT", str(tmp_path / "no_platform"))
+    monkeypatch.setattr(init_run, "log_to_vicarius", lambda message, *a, **k: LOG_CALLS.append(message))
+
+
 TEMPLATE = {"run": {}, "version": {}, "temporal": {}, "context": {}}
 
 
@@ -36,6 +52,7 @@ def _module(tmp_path: Path) -> Path:
 
 
 def _params(run_dir: Path) -> dict:
+    """Read the analysis_params.yaml that init_run wrote in run_dir."""
     return yaml.safe_load((run_dir / "analysis_params.yaml").read_text())
 
 
@@ -72,3 +89,13 @@ def test_existing_run_folder_is_refused(tmp_path):
     init_run.init_run("r4", module)
     with pytest.raises(FileExistsError):
         init_run.init_run("r4", module)
+
+
+def test_run_is_logged_through_the_recorder_not_the_platform_logger(tmp_path):
+    init_run.init_run("r5", _module(tmp_path))
+    assert len(LOG_CALLS) == 1 and "r5" in LOG_CALLS[0]
+
+
+def test_platform_root_is_redirected_into_tmp(tmp_path):
+    import os
+    assert os.environ["VICARIUS_ROOT"].startswith(str(tmp_path))

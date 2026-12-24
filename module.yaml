@@ -124,7 +124,7 @@ locations:
     purpose: "The platform's code-state reader, which src/init_run.py loads to record the code of a new run folder."
 
 checks:
-  quick: "python3 -m pytest -q -p no:cacheprovider tests"
+  quick: "/home/bizon/anaconda3/envs/vicarius-blackbox/bin/python -m pytest -q -p no:cacheprovider tests"
 
 ports: []
 
