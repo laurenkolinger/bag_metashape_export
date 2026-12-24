@@ -15,6 +15,7 @@ Example:
 
 import argparse
 import getpass
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -94,6 +95,41 @@ def get_git_info(repo_path: Path) -> dict:
         print("Warning: git not found in PATH", file=sys.stderr)
 
     return git_info
+
+
+#: Environment variable that overrides where the platform's code-state reader lives.
+CODE_STATE_ENV = "VICARIUS_BAG_METASHAPE_EXPORT_CODE_STATE"
+#: Where the platform's code-state reader lives when the variable is unset.
+CODE_STATE_DEFAULT = "/mnt/rip/vicarius_drive/vicarius_ui_os/code_state.py"
+#: The six flat keys every run record's code block carries.
+CODE_KEYS = ("repository", "branch", "commit", "dirty", "module_version", "desktop_commit")
+
+
+def get_code_block(repo_path: Path) -> dict:
+    """Build the ``code`` block of a new run record.
+
+    Uses the platform's code-state reader, loaded by file path, so the module
+    imports nothing from the platform at import time. When the reader cannot be
+    loaded, the six keys are still written, null, with one ``error`` sentence.
+
+    Args:
+        repo_path: The module's github_repo folder.
+
+    Returns:
+        A dict with the keys in CODE_KEYS and an ``error`` entry (null when
+        every key could be read). ``desktop_commit`` is null with an error
+        sentence, because a command-line run cannot know the desktop's commit.
+    """
+    reader_path = Path(os.environ.get(CODE_STATE_ENV, CODE_STATE_DEFAULT))
+    try:
+        spec = importlib.util.spec_from_file_location("vicarius_code_state", reader_path)
+        reader = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(reader)
+        return reader.run_code_block(reader.code_state(repo_path), None)
+    except Exception as exc:  # the reader is optional; a record is still written
+        block = {key: None for key in CODE_KEYS}
+        block["error"] = f"code state could not be read from {reader_path}: {exc}"
+        return block
 
 
 def log_to_vicarius(message: str, category: str = "modules", event_type: str = "user_note"):
@@ -176,6 +212,7 @@ def init_run(
     params["run"]["status"] = "active"
 
     params["version"] = git_info
+    params["code"] = get_code_block(github_repo_dir)
 
     params["temporal"]["start_date"] = iso_date
 

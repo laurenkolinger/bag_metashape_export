@@ -1,5 +1,6 @@
-# Test data (large files)
-tests/
+# Test data (large files); the tests themselves are tracked
+tests/*.bag
+*.bag
 
 # Python
 __pycache__/

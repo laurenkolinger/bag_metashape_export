@@ -7,7 +7,8 @@
 name: "bag_metashape_export"
 display_name: "VECTOR"    # V-fleet name per Lauren 2026-09-02 (was Bag Image Export)
 tags: ["AUV", "3D"]
-version: "1.0.1"
+version: "1.1.0"
+contract: 2
 description: "Extract georeferenced images from ROS bag files for Agisoft Metashape photogrammetry"
 author: "Lauren K Olinger"
 created: "2026-02-04"
@@ -102,7 +103,30 @@ runtime:
     - "Ubuntu 22.04"
     - "Ubuntu 24.04"
   dependencies: "requirements.txt"
+  env:
+    kind: "core"    # the python3 on the launcher's PATH, with requirements.txt installed
   estimated_time: "1-5 min per bag file depending on image count"
+
+# ------------------------------------------------------------------------------
+# NEEDS, LOCATIONS, CHECKS, PORTS (contract 2)
+# ------------------------------------------------------------------------------
+needs:
+  modules: []
+  programs: []
+  credentials: []
+  gpu: "none"
+
+locations:
+  code_state:
+    env: "VICARIUS_BAG_METASHAPE_EXPORT_CODE_STATE"
+    default: "/mnt/rip/vicarius_drive/vicarius_ui_os/code_state.py"
+    kind: "input"
+    purpose: "The platform's code-state reader, which src/init_run.py loads to record the code of a new run folder."
+
+checks:
+  quick: "python3 -m pytest -q -p no:cacheprovider tests"
+
+ports: []
 
 # ------------------------------------------------------------------------------
 # CLI INTERFACE

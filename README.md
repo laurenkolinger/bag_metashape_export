@@ -2,7 +2,7 @@
 
 VECTOR (Bag Metashape Export) extracts the down-facing and forward-facing camera streams from one ROS1 `.bag`, joins each frame to an interpolated vehicle pose, and writes Agisoft Metashape import files. The operator runs it to start a 3D reconstruction from an AUV dive.
 
-- Tags: AUV, 3D | Version: 1.0.1 | Type: extract | Status: active | Owner: Lauren K Olinger
+- Tags: AUV, 3D | Version: 1.1.0 | Type: extract | Status: active | Owner: Lauren K Olinger
 - Repo: `vicarius/modules/bag_metashape_export/github_repo` (`laurenkolinger/bag_metashape_export`) | Related studies: S1_historical, S2_3D_structure, S3_colony_tracking
 
 ## What it does and why it exists
@@ -206,5 +206,6 @@ Metashape import. After extraction, in Metashape: add photos from `down_images/`
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 1.1.0 | 2026-12-24 | A run folder made by `src/init_run.py` now stores a `code` block (repository, branch, full commit, unsaved changes yes or no, module version, desktop commit) in its `analysis_params.yaml`. `module.yaml` declares contract 2. The tests in `tests/` are tracked; only `.bag` files are ignored. |
 | 1.0.1 | 2026-10-29 | Fixed the desktop launch: `module.yaml` carried a duplicate `output_dir` parameter that reached the script as a flag it rejects, so neither Run button could start an extraction; the two form fields now reach the script as its two positional arguments. The five outputs' path templates now match where the script actually writes, so a finished run gets a sidecar beside the two reference CSVs and the mission map. The `VICARIUS_ROOT` fallback in the extractor now names the real platform root, so event logging no longer switches off silently when that variable is unset. |
 | 1.0.0 | 2026-02-04 | Initial VICARIUS integration. |
