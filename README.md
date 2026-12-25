@@ -105,7 +105,7 @@ python3 extract_georeferenced_images.py <bag_file> <output_dir>
 
 Run the script with a Python 3.10 or newer interpreter that has `requirements.txt` installed. The Resume from cold section below builds and activates a dedicated `.venv` inside `github_repo` in four commands.
 
-Example against the bundled test bag, run from the module `github_repo` directory:
+Example against the smoke-test bag (see Resume from cold, Inputs), run from the module `github_repo` directory:
 
 ```
 python3 extract_georeferenced_images.py tests/DocNsur_1_UTC_2026-01-07_16-03-26.bag /path/to/output
@@ -173,7 +173,7 @@ python3 -c "import rosbags, cv2, scipy, pandas, numpy, matplotlib; print('deps O
 
 A `ModuleNotFoundError` here means that interpreter cannot run the extractor. The optional event logging looks for the VICARIUS logging module under `$VICARIUS_ROOT/_logging/src`, and under the platform root `/mnt/rip/vicarius_drive/vicarius/_logging/src` when `VICARIUS_ROOT` is unset (see `/mnt/rip/vicarius_drive/vicarius/_DOCS/START_HERE.md`). Logging is best-effort: when the script cannot find the logging module it runs without it, and extraction proceeds either way.
 
-Inputs. The input is one ROS1 `.bag`, supplied by path at run time and normally on the NAS. A smoke-test bag ships with the module at `tests/DocNsur_1_UTC_2026-01-07_16-03-26.bag`.
+Inputs. The input is one ROS1 `.bag`, supplied by path at run time and normally on the NAS. A 1.5 GB smoke-test bag sits in the lab machine's copy of this clone at `tests/DocNsur_1_UTC_2026-01-07_16-03-26.bag`. Git ignores `.bag` files, so the GitHub repository does not hold it: a fresh clone has no test bag, and the quick suite in `tests/` needs none.
 
 Outputs. The script writes to `<output_dir>/<bag_name>/`, where `<output_dir>` is the CLI's second positional argument or the runner form's Output directory field, and `<bag_name>` is the bag filename without `.bag`. This module never runs inside a numbered `inprocess/{run_name}/` run folder (see Outputs and data-dictionary entries). The output folder contains `down_images/`, `forward_images/`, `down_reference.csv`, `forward_reference.csv`, and `mission_map.png`.
 
