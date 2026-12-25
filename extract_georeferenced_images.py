@@ -20,7 +20,7 @@ import sys
 import argparse
 import time
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 # VICARIUS logging integration
 VICARIUS_ROOT = os.environ.get("VICARIUS_ROOT", "/mnt/rip/vicarius_drive/vicarius")
@@ -55,6 +55,17 @@ CAMERA_CONFIG = {
 }
 
 POSE_TOPIC = "/pose"
+
+#: Atlantic Standard Time, the zone every printed time is given in.
+AST = timezone(timedelta(hours=-4), "AST")
+
+
+def format_ast(epoch_seconds):
+    """Return a Unix time as "YYYY-MM-DD HH:MM:SS AST", whatever the machine's zone.
+
+    Example: format_ast(0) returns "1969-12-31 20:00:00 AST".
+    """
+    return datetime.fromtimestamp(epoch_seconds, AST).strftime("%Y-%m-%d %H:%M:%S AST")
 
 
 def parse_args():
@@ -350,8 +361,8 @@ def run_extraction(bag_path, output_base, bag_name, start_time):
     end_ts = pose_df["timestamp_ns"].max() / 1e9
 
     stats = {
-        "start_time": datetime.fromtimestamp(start_ts).strftime("%Y-%m-%d %H:%M:%S"),
-        "end_time": datetime.fromtimestamp(end_ts).strftime("%Y-%m-%d %H:%M:%S"),
+        "start_time": format_ast(start_ts),
+        "end_time": format_ast(end_ts),
         "duration": duration,
         "lon_min": pose_df["x"].min(),
         "lon_max": pose_df["x"].max(),

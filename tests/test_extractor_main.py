@@ -146,3 +146,32 @@ def test_end_event_error_prints_a_warning(run_main, capsys):
     log = RecordingLog(end_error=RuntimeError("event database is locked"))
     run_main(log, lambda *a, **k: {"down_images": 1, "forward_images": 0})
     assert "event database is locked" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("zone", ["UTC", "Asia/Tokyo", "America/Puerto_Rico"])
+def test_mission_times_are_stamped_in_ast_whatever_the_machine_zone(extractor, zone):
+    import os
+    import time
+    before = os.environ.get("TZ")
+    os.environ["TZ"] = zone
+    time.tzset()
+    try:
+        assert extractor.format_ast(0) == "1969-12-31 20:00:00 AST"
+        assert extractor.format_ast(1767801806.5) == "2026-01-07 12:03:26 AST"
+    finally:
+        if before is None:
+            os.environ.pop("TZ", None)
+        else:
+            os.environ["TZ"] = before
+        time.tzset()
+
+
+def test_no_timestamp_is_read_in_the_machine_zone():
+    """Every datetime.fromtimestamp call in the extractor names a zone."""
+    import ast
+    tree = ast.parse(SCRIPT.read_text())
+    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
+             and getattr(n.func, "attr", "") == "fromtimestamp"]
+    assert calls, "the extractor reads at least one timestamp"
+    for call in calls:
+        assert len(call.args) == 2 or any(k.arg == "tz" for k in call.keywords), ast.unparse(call)
