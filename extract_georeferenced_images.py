@@ -6,7 +6,7 @@ Extracts down-facing and forward-facing camera images with corresponding
 pose data to create camera reference CSV files for Metashape import.
 
 Usage:
-    python extract_georeferenced_images.py <bag_file> [output_dir]
+    python extract_georeferenced_images.py <bag_file> <output_dir>
 
 Example:
     python extract_georeferenced_images.py /path/to/mission.bag /path/to/output
@@ -58,17 +58,24 @@ POSE_TOPIC = "/pose"
 
 
 def parse_args():
+    """Read the bag path and the output folder from the command line.
+
+    Both are required. A blank output folder stops the run with a usage
+    message, so the output never falls into the folder the script starts in,
+    which for a desktop run is the module's code folder.
+    """
     parser = argparse.ArgumentParser(
         description="Extract georeferenced images from ROS bag for Metashape"
     )
     parser.add_argument("bag_file", help="Path to the ROS bag file")
     parser.add_argument(
         "output_dir",
-        nargs="?",
-        default=".",
-        help="Output directory (default: current directory)",
+        help="Output directory; a folder named after the bag is made inside it",
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    if not args.output_dir.strip():
+        parser.error("output_dir is blank; give the folder to write into")
+    return args
 
 
 def setup_typestore(reader):

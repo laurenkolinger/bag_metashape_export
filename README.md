@@ -41,7 +41,7 @@ When a camera topic is missing, the script skips that camera and continues with 
 
 ## Parameters
 
-The module declares no parameters (`parameters: []` in `module.yaml`). The script's only runtime settings are its two positional arguments, `bag_file` and `output_dir`, which the Bag file and Output directory fields on the module homepage supply. `output_dir` is the base output directory: the script creates a subfolder named after the bag file inside it and writes every artifact there. Left empty, it falls back to the script's default (`.`), the runner's working directory, which is the module's `github_repo` clone and a poor place for output. Camera topics, JPEG quality and interpolation method are fixed in the script.
+The module declares no parameters (`parameters: []` in `module.yaml`). The script's only runtime settings are its two positional arguments, `bag_file` and `output_dir`, which the Bag file and Output directory fields on the module homepage supply. `output_dir` is the base output directory: the script creates a subfolder named after the bag file inside it and writes every artifact there. Both arguments are required: a missing or blank `output_dir` stops the script with a usage message and exit status 2 before anything is written. Camera topics, JPEG quality and interpolation method are fixed in the script.
 
 ## Outputs and data-dictionary entries
 
@@ -85,7 +85,7 @@ The `vicarius` launcher is a symlink at `~/.local/bin/vicarius`. When the comman
 
 Navigate to the module. The desktop loads at `http://127.0.0.1:5090/desktop`. Open the module browser at `http://127.0.0.1:5090/modules`, find the card labeled "VECTOR" (the module name is `bag_metashape_export`), and click it. The card opens the module homepage at `http://127.0.0.1:5090/modules/bag_metashape_export`, which also opens directly from its URL.
 
-Fill the form and run. The homepage shows the generic runner form with two fields, labelled by the `ui:` block in `module.yaml`: Bag file and Output directory. Enter a Purpose (the runner requires it), paste the path to the `.bag` into Bag file, and fill Output directory with a folder the operator controls, for example a folder set aside on the NAS for this bag's extraction; the runner creates it when it does not exist. The homepage neither creates a run folder nor fills this field: left empty, the script's default (`.`) resolves to the module's `github_repo` clone on disk. The module takes no interactive prompts, so the runner drives the script from the form alone, and both Run (in page) and Run in terminal launch it with the form at its defaults. The extractor runs straight through to completion with no pause or resume step. A run takes roughly 1 to 5 minutes, depending on how many frames the bag holds.
+Fill the form and run. The homepage shows the generic runner form with two fields, labelled by the `ui:` block in `module.yaml`: Bag file and Output directory. Enter a Purpose (the runner requires it), paste the path to the `.bag` into Bag file, and fill Output directory with a folder the operator controls, for example a folder set aside on the NAS for this bag's extraction; the runner creates it when it does not exist. The homepage neither creates a run folder nor fills this field: left empty, the script stops with a usage message and writes nothing. The module takes no interactive prompts, so the runner drives the script from the form alone, and both Run (in page) and Run in terminal launch it with the form at its defaults. The extractor runs straight through to completion with no pause or resume step. A run takes roughly 1 to 5 minutes, depending on how many frames the bag holds.
 
 Environment for a UI run. The runner launches the extractor as `python3 extract_georeferenced_images.py <bag_file> <output_dir>` (see `_build_argv` in the UI runner). The runner activates no per-module virtual environment and installs nothing from `requirements.txt`, and the module homepage has no field to select an interpreter. Run in page uses the `python3` that the UI server process inherited from the PATH of the shell that started the VICARIUS UI, which differs from the private virtual environment the UI itself runs under. Run in terminal uses the `python3` a login shell resolves. The extractor imports `rosbags`, `cv2` (opencv-python), `scipy`, `pandas`, `numpy`, and `matplotlib`. When the interpreter that runs the job lacks any one of them, the script stops with a `ModuleNotFoundError` and writes no output. `requirements.txt` also lists `pyyaml`, which the extractor never imports: `pyyaml` backs only the unused `src/` run-folder scaffolding (`init_run.py`, `shelve_run.py`), so a missing copy does not stop extraction. Before the first UI run, test the interpreter in the shell that launches the UI:
 
@@ -100,7 +100,7 @@ A printed `deps OK` means a UI run imports cleanly. A `ModuleNotFoundError` mean
 The script takes two positional arguments and no flags:
 
 ```
-python3 extract_georeferenced_images.py <bag_file> [output_dir]
+python3 extract_georeferenced_images.py <bag_file> <output_dir>
 ```
 
 Run the script with a Python 3.10 or newer interpreter that has `requirements.txt` installed. The Resume from cold section below builds and activates a dedicated `.venv` inside `github_repo` in four commands.
@@ -127,7 +127,7 @@ vicarius run bag_metashape_export --input <bag_file> --output <existing_director
 
 One script, `extract_georeferenced_images.py`, does the whole job; there are no step modules. The order of operations in `main()`:
 
-1. `parse_args` reads the positional `bag_file` and the optional `output_dir` (default `.`).
+1. `parse_args` reads the two required positionals, `bag_file` and `output_dir`, and stops with a usage message when `output_dir` is blank.
 2. `main` checks that the bag exists, sets `bag_name` to the bag stem, and creates `output_base = output_dir / bag_name`.
 3. If the VICARIUS logging module imports, `main` calls `process_start` on the event log. Logging is best-effort: if the import or call fails, the script prints a warning and continues.
 4. `main` opens the bag with `rosbags.rosbag1.Reader`. `setup_typestore` builds a `ROS1_NOETIC` typestore and registers the embedded `msgdef` of each connection, which is how custom types such as `rangerbot_msgs/pose` deserialize without an external package.
