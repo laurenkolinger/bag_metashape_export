@@ -6,7 +6,7 @@ Extracts down-facing and forward-facing camera images with corresponding
 pose data to create camera reference CSV files for Metashape import.
 
 Usage:
-    python extract_georeferenced_images.py <bag_file> [output_dir]
+    python extract_georeferenced_images.py <bag_file> <output_dir>
 
 Example:
     python extract_georeferenced_images.py /path/to/mission.bag /path/to/output
@@ -20,7 +20,7 @@ import sys
 import argparse
 import time
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 # VICARIUS logging integration
 VICARIUS_ROOT = os.environ.get("VICARIUS_ROOT", "/mnt/rip/vicarius_drive/vicarius")
@@ -56,19 +56,37 @@ CAMERA_CONFIG = {
 
 POSE_TOPIC = "/pose"
 
+#: Atlantic Standard Time, the zone every printed time is given in.
+AST = timezone(timedelta(hours=-4), "AST")
+
+
+def format_ast(epoch_seconds):
+    """Return a Unix time as "YYYY-MM-DD HH:MM:SS AST", whatever the machine's zone.
+
+    Example: format_ast(0) returns "1969-12-31 20:00:00 AST".
+    """
+    return datetime.fromtimestamp(epoch_seconds, AST).strftime("%Y-%m-%d %H:%M:%S AST")
+
 
 def parse_args():
+    """Read the bag path and the output folder from the command line.
+
+    Both are required. A blank output folder stops the run with a usage
+    message, so the output never falls into the folder the script starts in,
+    which for a desktop run is the module's code folder.
+    """
     parser = argparse.ArgumentParser(
         description="Extract georeferenced images from ROS bag for Metashape"
     )
     parser.add_argument("bag_file", help="Path to the ROS bag file")
     parser.add_argument(
         "output_dir",
-        nargs="?",
-        default=".",
-        help="Output directory (default: current directory)",
+        help="Output directory; a folder named after the bag is made inside it",
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    if not args.output_dir.strip():
+        parser.error("output_dir is blank; give the folder to write into")
+    return args
 
 
 def setup_typestore(reader):
@@ -296,6 +314,29 @@ def main():
         except Exception as e:
             print(f"  Warning: VICARIUS logging unavailable: {e}")
 
+    try:
+        stats = run_extraction(bag_path, output_base, bag_name, start_time)
+    except BaseException as exc:  # an exit or an interrupt also ends the run
+        _log_process_end(start_event_id, "failed", time.time() - start_time,
+                         output_base, f"Extraction from {bag_name} stopped: {exc!r}")
+        raise
+    total_images = stats["down_images"] + stats["forward_images"]
+    _log_process_end(start_event_id, "success", time.time() - start_time,
+                     output_base, f"Extracted {total_images} images from {bag_name}")
+
+
+def run_extraction(bag_path, output_base, bag_name, start_time):
+    """Extract both cameras, write the reference CSVs and the mission map.
+
+    Args:
+        bag_path: The ROS1 bag to read.
+        output_base: The folder named after the bag, already made.
+        bag_name: The bag file name without .bag.
+        start_time: time.time() when the run began, for the summary.
+
+    Returns:
+        The mission statistics, including the image count of each camera.
+    """
     print(f"{'='*60}")
     print(f"ROS Bag Georeferenced Image Extractor")
     print(f"{'='*60}")
@@ -320,8 +361,8 @@ def main():
     end_ts = pose_df["timestamp_ns"].max() / 1e9
 
     stats = {
-        "start_time": datetime.fromtimestamp(start_ts).strftime("%Y-%m-%d %H:%M:%S"),
-        "end_time": datetime.fromtimestamp(end_ts).strftime("%Y-%m-%d %H:%M:%S"),
+        "start_time": format_ast(start_ts),
+        "end_time": format_ast(end_ts),
         "duration": duration,
         "lon_min": pose_df["x"].min(),
         "lon_max": pose_df["x"].max(),
@@ -395,20 +436,34 @@ def main():
     print("  2. Reference pane → Import → Select corresponding _reference.csv")
     print("  3. Settings: WGS84, Columns: Label=1, Lon=2, Lat=3, Alt=4, Yaw=5, Pitch=6, Roll=7")
 
-    # VICARIUS: Log process end
-    if VICARIUS_LOGGING:
-        try:
-            log = get_log()
-            total_images = stats['down_images'] + stats['forward_images']
-            log.process_end(
-                module="bag_metashape_export",
-                status="success",
-                duration_sec=elapsed,
-                outputs=[str(output_base)],
-                notes=f"Extracted {total_images} images from {bag_name}"
-            )
-        except Exception:
-            pass  # Logging is best-effort
+    return stats
+
+
+def _log_process_end(start_event_id, status, elapsed, output_base, notes):
+    """Record the end of the run on the VICARIUS event log, paired with its start.
+
+    Logging is best-effort: a failure prints one warning and never stops the run.
+
+    Args:
+        start_event_id: The id process_start returned, or None.
+        status: "success" or "failed".
+        elapsed: Seconds since the run began.
+        output_base: The folder the run wrote into.
+        notes: One sentence on the outcome.
+    """
+    if not VICARIUS_LOGGING:
+        return
+    try:
+        get_log().process_end(
+            module="bag_metashape_export",
+            status=status,
+            duration_sec=elapsed,
+            parent_event_id=start_event_id,
+            outputs=[str(output_base)],
+            notes=notes,
+        )
+    except Exception as exc:
+        print(f"  Warning: VICARIUS logging could not record the end of the run: {exc}")
 
 
 if __name__ == "__main__":

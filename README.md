@@ -41,7 +41,7 @@ When a camera topic is missing, the script skips that camera and continues with 
 
 ## Parameters
 
-The module declares no parameters (`parameters: []` in `module.yaml`). The script's only runtime settings are its two positional arguments, `bag_file` and `output_dir`, which the Bag file and Output directory fields on the module homepage supply. `output_dir` is the base output directory: the script creates a subfolder named after the bag file inside it and writes every artifact there. Left empty, it falls back to the script's default (`.`), the runner's working directory, which is the module's `github_repo` clone and a poor place for output. Camera topics, JPEG quality and interpolation method are fixed in the script.
+The module declares no parameters (`parameters: []` in `module.yaml`). The script's only runtime settings are its two positional arguments, `bag_file` and `output_dir`, which the Bag file and Output directory fields on the module homepage supply. `output_dir` is the base output directory: the script creates a subfolder named after the bag file inside it and writes every artifact there. Both arguments are required: a missing or blank `output_dir` stops the script with a usage message and exit status 2 before anything is written. Camera topics, JPEG quality and interpolation method are fixed in the script.
 
 ## Outputs and data-dictionary entries
 
@@ -55,7 +55,7 @@ Every artifact binds to a data-dictionary descriptor, the YAML file in the data 
 | `bag_metashape_export_forward_images` | `${output_dir}/{bag_name}/forward_images/` | [forward_images](../../../_METADATA/dictionary/datasets/bag_metashape_export_forward_images.yaml) | Directory of JPEG frames from the forward-facing ZED2 left-rectified camera. Filenames are `forward_{NNNN}.jpg` with the same four-digit index scheme and the same quality-95 JPEG encoding. |
 | `bag_metashape_export_down_reference` | `${output_dir}/{bag_name}/down_reference.csv` | [down_reference](../../../_METADATA/dictionary/datasets/bag_metashape_export_down_reference.yaml) | Metashape camera-reference table for the down camera. One header row, then one row per down frame. Seven columns in Metashape import order: `label`, `longitude`, `latitude`, `altitude`, `yaw`, `pitch`, `roll` (WGS84 / EPSG:4326, attitude in degrees). |
 | `bag_metashape_export_forward_reference` | `${output_dir}/{bag_name}/forward_reference.csv` | [forward_reference](../../../_METADATA/dictionary/datasets/bag_metashape_export_forward_reference.yaml) | Metashape camera-reference table for the forward camera. Same seven-column schema as `down_reference.csv`; the camera source and the `label` prefix differ. |
-| `bag_metashape_export_mission_map` | `${output_dir}/{bag_name}/mission_map.png` | [mission_map](../../../_METADATA/dictionary/datasets/bag_metashape_export_mission_map.yaml) | One QA PNG. A two-panel matplotlib figure (14 by 7 inches, saved at 150 dpi): the left panel plots the `/pose` longitude against latitude, colored by time progression, with green Start and red End markers on equal-aspect Cartesian axes; the right panel is a monospace mission-statistics block. The map is for review only. It is not georeferenced and is not a Metashape input. |
+| `bag_metashape_export_mission_map` | `${output_dir}/{bag_name}/mission_map.png` | [mission_map](../../../_METADATA/dictionary/datasets/bag_metashape_export_mission_map.yaml) | One QA PNG. A two-panel matplotlib figure (14 by 7 inches, saved at 150 dpi): the left panel plots the `/pose` longitude against latitude, colored by time progression, with green Start and red End markers on equal-aspect Cartesian axes; the right panel is a monospace mission-statistics block, whose start and end times are in Atlantic Standard Time (`YYYY-MM-DD HH:MM:SS AST`) on any machine. The map is for review only. It is not georeferenced and is not a Metashape input. |
 
 ### Reference CSV schema
 
@@ -85,7 +85,7 @@ The `vicarius` launcher is a symlink at `~/.local/bin/vicarius`. When the comman
 
 Navigate to the module. The desktop loads at `http://127.0.0.1:5090/desktop`. Open the module browser at `http://127.0.0.1:5090/modules`, find the card labeled "VECTOR" (the module name is `bag_metashape_export`), and click it. The card opens the module homepage at `http://127.0.0.1:5090/modules/bag_metashape_export`, which also opens directly from its URL.
 
-Fill the form and run. The homepage shows the generic runner form with two fields, labelled by the `ui:` block in `module.yaml`: Bag file and Output directory. Enter a Purpose (the runner requires it), paste the path to the `.bag` into Bag file, and fill Output directory with a folder the operator controls, for example a folder set aside on the NAS for this bag's extraction; the runner creates it when it does not exist. The homepage neither creates a run folder nor fills this field: left empty, the script's default (`.`) resolves to the module's `github_repo` clone on disk. The module takes no interactive prompts, so the runner drives the script from the form alone, and both Run (in page) and Run in terminal launch it with the form at its defaults. The extractor runs straight through to completion with no pause or resume step. A run takes roughly 1 to 5 minutes, depending on how many frames the bag holds.
+Fill the form and run. The homepage shows the generic runner form with two fields, labelled by the `ui:` block in `module.yaml`: Bag file and Output directory. Enter a Purpose (the runner requires it), paste the path to the `.bag` into Bag file, and fill Output directory with a folder the operator controls, for example a folder set aside on the NAS for this bag's extraction; the runner creates it when it does not exist. The homepage neither creates a run folder nor fills this field: left empty, the script stops with a usage message and writes nothing. The module takes no interactive prompts, so the runner drives the script from the form alone, and both Run (in page) and Run in terminal launch it with the form at its defaults. The extractor runs straight through to completion with no pause or resume step. A run takes roughly 1 to 5 minutes, depending on how many frames the bag holds.
 
 Environment for a UI run. The runner launches the extractor as `python3 extract_georeferenced_images.py <bag_file> <output_dir>` (see `_build_argv` in the UI runner). The runner activates no per-module virtual environment and installs nothing from `requirements.txt`, and the module homepage has no field to select an interpreter. Run in page uses the `python3` that the UI server process inherited from the PATH of the shell that started the VICARIUS UI, which differs from the private virtual environment the UI itself runs under. Run in terminal uses the `python3` a login shell resolves. The extractor imports `rosbags`, `cv2` (opencv-python), `scipy`, `pandas`, `numpy`, and `matplotlib`. When the interpreter that runs the job lacks any one of them, the script stops with a `ModuleNotFoundError` and writes no output. `requirements.txt` also lists `pyyaml`, which the extractor never imports: `pyyaml` backs only the unused `src/` run-folder scaffolding (`init_run.py`, `shelve_run.py`), so a missing copy does not stop extraction. Before the first UI run, test the interpreter in the shell that launches the UI:
 
@@ -100,12 +100,12 @@ A printed `deps OK` means a UI run imports cleanly. A `ModuleNotFoundError` mean
 The script takes two positional arguments and no flags:
 
 ```
-python3 extract_georeferenced_images.py <bag_file> [output_dir]
+python3 extract_georeferenced_images.py <bag_file> <output_dir>
 ```
 
 Run the script with a Python 3.10 or newer interpreter that has `requirements.txt` installed. The Resume from cold section below builds and activates a dedicated `.venv` inside `github_repo` in four commands.
 
-Example against the bundled test bag, run from the module `github_repo` directory:
+Example against the smoke-test bag (see Resume from cold, Inputs), run from the module `github_repo` directory:
 
 ```
 python3 extract_georeferenced_images.py tests/DocNsur_1_UTC_2026-01-07_16-03-26.bag /path/to/output
@@ -127,15 +127,15 @@ vicarius run bag_metashape_export --input <bag_file> --output <existing_director
 
 One script, `extract_georeferenced_images.py`, does the whole job; there are no step modules. The order of operations in `main()`:
 
-1. `parse_args` reads the positional `bag_file` and the optional `output_dir` (default `.`).
+1. `parse_args` reads the two required positionals, `bag_file` and `output_dir`, and stops with a usage message when `output_dir` is blank.
 2. `main` checks that the bag exists, sets `bag_name` to the bag stem, and creates `output_base = output_dir / bag_name`.
 3. If the VICARIUS logging module imports, `main` calls `process_start` on the event log. Logging is best-effort: if the import or call fails, the script prints a warning and continues.
-4. `main` opens the bag with `rosbags.rosbag1.Reader`. `setup_typestore` builds a `ROS1_NOETIC` typestore and registers the embedded `msgdef` of each connection, which is how custom types such as `rangerbot_msgs/pose` deserialize without an external package.
-5. `extract_poses` reads every `/pose` message into a DataFrame (`timestamp_ns`, `x`, `y`, `depth`, `altitude_dvl`, `heading`, `pitch`, `roll`). If the DataFrame is empty, `main` prints an error and exits with status 1.
-6. `main` computes the mission statistics: duration, longitude and latitude range, a metric span (degrees times 111000 m per degree, longitude scaled by `cos(latitude)`), DVL altitude min, max, and mean, pose sample count, and pose rate.
+4. `main` hands the work to `run_extraction`, which opens the bag with `rosbags.rosbag1.Reader`. `setup_typestore` builds a `ROS1_NOETIC` typestore and registers the embedded `msgdef` of each connection, which is how custom types such as `rangerbot_msgs/pose` deserialize without an external package.
+5. `extract_poses` reads every `/pose` message into a DataFrame (`timestamp_ns`, `x`, `y`, `depth`, `altitude_dvl`, `heading`, `pitch`, `roll`). If the DataFrame is empty, `run_extraction` prints an error and exits with status 1.
+6. `run_extraction` computes the mission statistics: duration, longitude and latitude range, a metric span (degrees times 111000 m per degree, longitude scaled by `cos(latitude)`), DVL altitude min, max, and mean, pose sample count, and pose rate.
 7. For each camera in `CAMERA_CONFIG` (`down`, then `forward`): `extract_and_save_images` reads the camera topic message by message, decodes each `sensor_msgs/Image` to BGR by its `encoding` (`mono8`, `bgr8`, `rgb8`, `bgra8`, or a generic three-channel fallback), and writes `{prefix}_{idx:04d}.jpg` at JPEG quality 95. It records the image header timestamp, the bag receive timestamp, and the index for each frame. `interpolate_poses_to_images` then linearly interpolates the six pose channels to the bag receive timestamp of each frame and converts heading, pitch, and roll from radians to degrees. `export_metashape_csv` writes the seven-column CSV.
 8. `create_mission_map` renders the two-panel PNG from the pose track and the statistics.
-9. `main` prints an extraction summary and the Metashape import settings, then calls `process_end` on the event log (best-effort).
+9. `run_extraction` prints an extraction summary and the Metashape import settings. `main` then calls `process_end` on the event log with the start event's id, so the two events pair up. A run that stops early, on an error, an exit or an interrupt, records a `failed` end event before it stops. Logging stays best-effort: a failed call prints one warning and the run carries on.
 
 External software and versions come from `requirements.txt`: `rosbags>=0.9.0`, `numpy>=1.24.0`, `pandas>=2.0.0`, `scipy>=1.10.0`, `opencv-python>=4.8.0`, `matplotlib>=3.7.0`, `pyyaml>=6.0`. The runtime is Python 3.10 or newer, tested on Ubuntu 22.04 and 24.04, and needs no GPU.
 
@@ -173,7 +173,7 @@ python3 -c "import rosbags, cv2, scipy, pandas, numpy, matplotlib; print('deps O
 
 A `ModuleNotFoundError` here means that interpreter cannot run the extractor. The optional event logging looks for the VICARIUS logging module under `$VICARIUS_ROOT/_logging/src`, and under the platform root `/mnt/rip/vicarius_drive/vicarius/_logging/src` when `VICARIUS_ROOT` is unset (see `/mnt/rip/vicarius_drive/vicarius/_DOCS/START_HERE.md`). Logging is best-effort: when the script cannot find the logging module it runs without it, and extraction proceeds either way.
 
-Inputs. The input is one ROS1 `.bag`, supplied by path at run time and normally on the NAS. A smoke-test bag ships with the module at `tests/DocNsur_1_UTC_2026-01-07_16-03-26.bag`.
+Inputs. The input is one ROS1 `.bag`, supplied by path at run time and normally on the NAS. A 1.5 GB smoke-test bag sits in the lab machine's copy of this clone at `tests/DocNsur_1_UTC_2026-01-07_16-03-26.bag`. Git ignores `.bag` files, so the GitHub repository does not hold it: a fresh clone has no test bag, and the quick suite in `tests/` needs none.
 
 Outputs. The script writes to `<output_dir>/<bag_name>/`, where `<output_dir>` is the CLI's second positional argument or the runner form's Output directory field, and `<bag_name>` is the bag filename without `.bag`. This module never runs inside a numbered `inprocess/{run_name}/` run folder (see Outputs and data-dictionary entries). The output folder contains `down_images/`, `forward_images/`, `down_reference.csv`, `forward_reference.csv`, and `mission_map.png`.
 
