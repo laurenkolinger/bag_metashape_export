@@ -79,3 +79,70 @@ def test_given_output_directory_is_kept(extractor, bag, tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["extract_georeferenced_images.py", str(bag), str(out)])
     args = extractor.parse_args()
     assert args.bag_file == str(bag) and args.output_dir == str(out)
+
+
+class RecordingLog:
+    """Stands in for the platform event log and records each call."""
+
+    START_ID = "evt-start-1"
+
+    def __init__(self, end_error=None):
+        self.calls = []
+        self.end_error = end_error
+
+    def process_start(self, **kwargs):
+        self.calls.append(("start", kwargs))
+        return self.START_ID
+
+    def process_end(self, **kwargs):
+        if self.end_error:
+            raise self.end_error
+        self.calls.append(("end", kwargs))
+        return "evt-end-1"
+
+
+@pytest.fixture
+def run_main(extractor, bag, tmp_path, monkeypatch):
+    """Return a caller that runs main() with logging on and the extraction replaced."""
+    def _run(log, extraction):
+        monkeypatch.setattr(extractor, "VICARIUS_LOGGING", True)
+        monkeypatch.setattr(extractor, "get_log", lambda: log, raising=False)
+        monkeypatch.setattr(extractor, "run_extraction", extraction)
+        out = tmp_path / "out"
+        monkeypatch.setattr(sys, "argv", ["extract_georeferenced_images.py", str(bag), str(out)])
+        extractor.main()
+    return _run
+
+
+def _ends(log):
+    """Return the keyword arguments of every process_end call."""
+    return [kwargs for kind, kwargs in log.calls if kind == "end"]
+
+
+def test_end_event_names_its_start_event(run_main):
+    log = RecordingLog()
+    run_main(log, lambda *a, **k: {"down_images": 3, "forward_images": 2})
+    (end,) = _ends(log)
+    assert end["status"] == "success"
+    assert end["parent_event_id"] == RecordingLog.START_ID
+    assert "5 images" in end["notes"]
+
+
+@pytest.mark.parametrize("failure", [SystemExit(1), RuntimeError("bag is truncated")])
+def test_failed_run_logs_a_failed_end_event(run_main, failure):
+    log = RecordingLog()
+
+    def broken(*a, **k):
+        raise failure
+
+    with pytest.raises(type(failure)):
+        run_main(log, broken)
+    (end,) = _ends(log)
+    assert end["status"] == "failed"
+    assert end["parent_event_id"] == RecordingLog.START_ID
+
+
+def test_end_event_error_prints_a_warning(run_main, capsys):
+    log = RecordingLog(end_error=RuntimeError("event database is locked"))
+    run_main(log, lambda *a, **k: {"down_images": 1, "forward_images": 0})
+    assert "event database is locked" in capsys.readouterr().out

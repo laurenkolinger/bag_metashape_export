@@ -303,6 +303,29 @@ def main():
         except Exception as e:
             print(f"  Warning: VICARIUS logging unavailable: {e}")
 
+    try:
+        stats = run_extraction(bag_path, output_base, bag_name, start_time)
+    except BaseException as exc:  # an exit or an interrupt also ends the run
+        _log_process_end(start_event_id, "failed", time.time() - start_time,
+                         output_base, f"Extraction from {bag_name} stopped: {exc!r}")
+        raise
+    total_images = stats["down_images"] + stats["forward_images"]
+    _log_process_end(start_event_id, "success", time.time() - start_time,
+                     output_base, f"Extracted {total_images} images from {bag_name}")
+
+
+def run_extraction(bag_path, output_base, bag_name, start_time):
+    """Extract both cameras, write the reference CSVs and the mission map.
+
+    Args:
+        bag_path: The ROS1 bag to read.
+        output_base: The folder named after the bag, already made.
+        bag_name: The bag file name without .bag.
+        start_time: time.time() when the run began, for the summary.
+
+    Returns:
+        The mission statistics, including the image count of each camera.
+    """
     print(f"{'='*60}")
     print(f"ROS Bag Georeferenced Image Extractor")
     print(f"{'='*60}")
@@ -402,20 +425,34 @@ def main():
     print("  2. Reference pane → Import → Select corresponding _reference.csv")
     print("  3. Settings: WGS84, Columns: Label=1, Lon=2, Lat=3, Alt=4, Yaw=5, Pitch=6, Roll=7")
 
-    # VICARIUS: Log process end
-    if VICARIUS_LOGGING:
-        try:
-            log = get_log()
-            total_images = stats['down_images'] + stats['forward_images']
-            log.process_end(
-                module="bag_metashape_export",
-                status="success",
-                duration_sec=elapsed,
-                outputs=[str(output_base)],
-                notes=f"Extracted {total_images} images from {bag_name}"
-            )
-        except Exception:
-            pass  # Logging is best-effort
+    return stats
+
+
+def _log_process_end(start_event_id, status, elapsed, output_base, notes):
+    """Record the end of the run on the VICARIUS event log, paired with its start.
+
+    Logging is best-effort: a failure prints one warning and never stops the run.
+
+    Args:
+        start_event_id: The id process_start returned, or None.
+        status: "success" or "failed".
+        elapsed: Seconds since the run began.
+        output_base: The folder the run wrote into.
+        notes: One sentence on the outcome.
+    """
+    if not VICARIUS_LOGGING:
+        return
+    try:
+        get_log().process_end(
+            module="bag_metashape_export",
+            status=status,
+            duration_sec=elapsed,
+            parent_event_id=start_event_id,
+            outputs=[str(output_base)],
+            notes=notes,
+        )
+    except Exception as exc:
+        print(f"  Warning: VICARIUS logging could not record the end of the run: {exc}")
 
 
 if __name__ == "__main__":
