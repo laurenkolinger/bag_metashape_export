@@ -17,13 +17,15 @@ import argparse
 import getpass
 import importlib.util
 import os
-import shutil
 import subprocess
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import yaml
+
+#: Atlantic Standard Time, the zone every stored time is given in.
+AST = timezone(timedelta(hours=-4), "AST")
 
 
 def get_git_info(repo_path: Path) -> dict:
@@ -197,7 +199,7 @@ def init_run(
     git_info = get_git_info(github_repo_dir)
 
     # Get current timestamp
-    now = datetime.now()
+    now = datetime.now(AST)
     iso_timestamp = now.isoformat()
     iso_date = now.strftime("%Y-%m-%d")
 

@@ -20,13 +20,15 @@ Dispositions:
 import argparse
 import getpass
 import os
-import shutil
 import subprocess
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import yaml
+
+#: Atlantic Standard Time, the zone every stored time is given in.
+AST = timezone(timedelta(hours=-4), "AST")
 
 
 def log_to_vicarius(message: str, category: str = "modules", event_type: str = "user_note"):
@@ -62,7 +64,7 @@ def archive_params_to_metadata(run_dir: Path, params: dict) -> Path | None:
     archive_dir = archive_base / module_name
     archive_dir.mkdir(parents=True, exist_ok=True)
 
-    timestamp = datetime.now().strftime("%Y%m%d")
+    timestamp = datetime.now(AST).strftime("%Y%m%d")
     archive_file = archive_dir / f"{run_name}_{timestamp}_params.yaml"
 
     # Avoid overwriting - add counter if needed
@@ -116,7 +118,7 @@ def shelve_run(
         raise ValueError(f"Run '{run_name}' is already shelved")
 
     # Get timestamps
-    now = datetime.now()
+    now = datetime.now(AST)
     iso_timestamp = now.isoformat()
     iso_date = now.strftime("%Y-%m-%d")
 
@@ -125,7 +127,7 @@ def shelve_run(
     duration_days = None
     if start_date_str:
         try:
-            start_date = datetime.strptime(start_date_str, "%Y-%m-%d")
+            start_date = datetime.strptime(start_date_str, "%Y-%m-%d").replace(tzinfo=AST)
             duration_days = (now - start_date).days
         except ValueError:
             pass

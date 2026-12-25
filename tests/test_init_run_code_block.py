@@ -99,3 +99,9 @@ def test_run_is_logged_through_the_recorder_not_the_platform_logger(tmp_path):
 def test_platform_root_is_redirected_into_tmp(tmp_path):
     import os
     assert os.environ["VICARIUS_ROOT"].startswith(str(tmp_path))
+
+
+def test_created_at_carries_the_ast_offset(tmp_path):
+    run = init_run.init_run("r6", _module(tmp_path))
+    params = _params(run)
+    assert str(params["run"]["created_at"]).endswith("-04:00")
